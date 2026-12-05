@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "AI Browser Assistant",
+  "version": "0.3.0",
+  "description": "Read pages, fill profile forms, and review email/calendar drafts with your private hosted assistant.",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "scripting", "storage", "sidePanel"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "background": {"service_worker": "background.js"},
+  "action": {"default_title": "Use Browser Assistant on this tab"},
+  "side_panel": {"default_path": "index.html"},
+  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'self'"}
+}

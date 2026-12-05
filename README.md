@@ -1,82 +1,121 @@
-# AI Browser Agent
+# AI Browser Assistant
 
-An autonomous AI agent that controls a real browser and real external services to complete tasks from natural language commands. It plans, uses tools, remembers state, and executes multi-step workflows — always with a human confirmation step before anything irreversible (submitting a form, sending an email).
+A **personal Chrome side-panel extension** connected to your hosted **FastAPI + LangGraph** backend. Read your current webpage, fill profile-based forms, and prepare email/calendar drafts using Groq/Qwen-32B. The extension operates on the tab you select in your regular browser; the hosted server does not open a separate Chromium window.
 
-## Stack
+Email sends and calendar writes require explicit review. Forms are filled for manual review and submission. This version is for **one owner**, protected by a private backend access key; it is not a public multi-user service.
 
-- **Frontend** — React 19, Vite, Tailwind CSS v4
-- **Backend** — FastAPI, WebSockets, SQLite
-- **Agent** — LangChain / LangGraph, Playwright, Groq API (`qwen/qwen3-32b` for the general agent, `llama-3.3-70b-versatile` for module LLM calls)
-- **Modules** — `modules/form_filling/` (detect, fill, preview any web form; asks about missing fields conversationally), `modules/email_assistant/` (compose, draft, revise, confirm, send via the Gmail API), `modules/calendar_assistant/` (natural-language scheduling incl. recurring events, draft, confirm, create via the Google Calendar API)
-- **Cross-module chaining** — the general agent also has `fill_form_tool`, `compose_email_draft_tool`, `create_calendar_draft_tool`, and `get_page_text` as LangChain tools, so a single compound command can invoke more than one module (e.g. "fill this form and email my mentor that I applied")
+## 1. Deploy your backend
 
-## Setup
+The root Dockerfile runs Python 3.12 and one Uvicorn process. It is suitable for Railway or another Docker host with HTTPS, WebSocket support and a persistent volume. No Chromium download is needed for extension mode.
 
-```bash
-# Python environment
-python -m venv venv && source venv/bin/activate
-pip install fastapi "uvicorn[standard]" sqlmodel aiosqlite \
-            playwright langchain langchain-groq langgraph \
-            groq google-api-python-client google-auth-httplib2 google-auth-oauthlib \
-            python-dotenv beautifulsoup4 pytest
-playwright install chromium
+On Railway:
 
-# Frontend
-cd week6/ui && npm install && cd ../..
+1. Push this source to a branch of your GitHub repository, then create a service from that branch. Railway detects the root Dockerfile. Alternatively, deploy this directory with your authenticated Railway CLI.
+2. Attach a persistent volume at **`/app/data`**. This preserves profiles, task history, draft records and Google tokens. Use a single service replica.
+3. Set these environment variables in the hosting dashboard:
 
-# API key
-echo "GROQ_API_KEY=your_key_here" > .env
-```
+| Variable | Value |
+|---|---|
+| `AGENT_MODE` | `extension` (also the Dockerfile default) |
+| `AGENT_ACCESS_KEY` | A random private string with at least 32 characters |
+| `GROQ_API_KEY` | Your Groq API key |
+| `GROQ_MODEL` | `qwen/qwen3-32b`, or a tool-capable model available to your account |
+| `AGENT_TIMEZONE` | Your timezone, e.g. `Asia/Kolkata` |
+| `AGENT_DB_PATH` | `/app/data/agent.db` (Dockerfile default) |
+| `GOOGLE_CREDENTIALS_DIR` | `/app/data/credentials` (Dockerfile default) |
 
-Get a free Groq API key at [console.groq.com](https://console.groq.com).
+You can generate an access key locally with `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`. Keep it private. Do not put secrets in Git, the extension source, or the extension ZIP.
 
-### Gmail API (for the email assistant module)
+4. Generate an HTTPS public domain for the service. Set **`PUBLIC_BASE_URL`** to that origin, such as `https://your-service.up.railway.app`, and redeploy. Set the service healthcheck to `/health`.
+5. Open `https://your-service.up.railway.app/health`; it should return status `ok` and version `0.3.0`. All application endpoints require your access key. WebSocket streams use short-lived, one-use tickets rather than the key in a URL.
 
-1. In Google Cloud Console, create a project and enable the Gmail API.
-2. Configure the OAuth consent screen (External, add your account as a test user while unpublished) and create an OAuth client ID of type Desktop app.
-3. Download the client secret JSON as `week5/credentials/client_secret.json` (the folder is gitignored — it also holds the cached auth token after the first run).
-4. The first command that sends an email opens a browser window for the Google consent screen; after that the cached token makes future runs silent.
+Hosting allowances and Groq limits are separate. Free services can sleep or restart; interrupted execution needs a new command. A persistent volume keeps the saved data. Leaving an idle side panel open does not maintain a browser polling loop; it polls only while one of this session's tasks is active.
 
-Recommended: use a separate dev Gmail account rather than a personal inbox.
+## 2. Build and load the extension
 
-### Google Calendar API (for the calendar assistant module)
-
-1. In the same Google Cloud project, enable the **Google Calendar API**.
-2. No new OAuth client needed — reuses the same `client_secret.json` from the Gmail setup above, since both are just APIs under one Cloud project/consent screen.
-3. The calendar module caches its own token at `week5/credentials/token_calendar.json`, separate from Gmail's `token.json` — least privilege, independent credential lifecycle per module. The first command that confirms a calendar event opens its own consent screen the first time.
-
-Recurring events use natural language ("every day for 2 weeks", "every weekday for a month") resolved into an RFC5545 `RRULE` by an LLM call — no separate date-parsing library.
-
-## Running
+Requires Node.js 22.12+ (or another version supported by Vite 8).
 
 ```bash
-# Terminal 1 — backend
-source venv/bin/activate && cd week5 && uvicorn main:app --reload
-
-# Terminal 2 — frontend
-cd week6/ui && npm run dev   # → http://localhost:5173
+cd frontend
+npm ci
+npm run build:extension
 ```
 
-Set `PLAYWRIGHT_HEADLESS=true` in `.env` to hide the browser window.
+In Chrome, open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select **`frontend/extension-dist`**. For a downloaded extension ZIP, extract it first and select the extracted folder containing `manifest.json`.
 
-## Progress
+Open a normal HTTP(S) webpage and click the extension toolbar icon. The side panel will ask for:
 
-| Week | Topic                         | Output                                      |
-| ---- | ----------------------------- | ------------------------------------------- |
-| 1    | Python + CSS selectors        | Async profile reader, user profile schema   |
-| 2    | Playwright                    | Scraper, form filler, tab manager           |
-| 3    | LLMs + prompt engineering     | Intent parser — NL → structured JSON        |
-| 4    | LangChain + agentic AI        | ReAct agent with browser tools + memory     |
-| 5    | FastAPI + SQLite + WebSockets | REST API + live step streaming              |
-| 6    | React UI                      | Command bar, activity log, profile settings |
+- Your hosted backend URL.
+- Your backend access key, not your Groq key.
 
-Build phase (Weeks 7–10):
+Approve access to your backend when Chrome asks. The URL is remembered locally; the access key is kept in browser-session storage, so enter it again after restarting Chrome. Save your actual details in the **Profile** tab. No sample identity is loaded automatically.
 
-| Module                           | Status                                                                          | Output                                                                                                                                                                                                                                                                                                                                                               |
-| -------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1 — Intelligent Form Filling     | live-verified                                                                   | Detects fields on any page (incl. iframes), fills from profile, generates long-text answers via LLM (grounded in each field's own label, not assumed to be a job application), retries on validation errors, remembers answers to previously-missing fields, asks about unknown fields conversationally in the Activity Log, uploads resumes, previews before submit |
-| 2 — Email Assistant              | live-verified (V1: draft/revise/send/confirm)                                   | Composes an email from a one-line intent via LLM, accepts a bare recipient (defaults to `@gmail.com`) or a full address, supports "suggest changes" to re-draft in place before sending, requires an explicit Send/Discard confirmation before the real Gmail API call — never auto-sends                                                                            |
-| 3 — Page & Content Summarisation | not started (scoped: webpage-only for V1, PDF/non-English deferred)             | `get_page_text` raw-extraction primitive exists, used by the general agent; no dedicated summarizer yet                                                                                                                                                                                                                                                              |
-| 4 — Google Calendar Intelligence | live-verified (V1: NL scheduling incl. recurring events, draft/confirm/discard) | Resolves natural language ("every day at 8pm for 2 weeks") into concrete datetimes + an RFC5545 recurrence rule via LLM, requires explicit confirmation before the real Calendar API call (and any invite emails) — never auto-creates                                                                                                                               |
-| 5 — Cross-Module Commands        | partial                                                                         | The general agent has `fill_form_tool` / `compose_email_draft_tool` / `create_calendar_draft_tool` / `get_page_text` as tools, so one compound command can chain modules; no dedicated multi-module orchestration entrypoint yet                                                                                                                                     |
-| 6 — User Memory & Profile        | partial                                                                         | profile + learned-fields persistence from Week 5 / Module 1                                                                                                                                                                                                                                                                                                          |
+The extension uses `activeTab` access to the page selected with its toolbar icon. It requests optional network access only for the backend URL you configure. When you run a command, relevant page text, form labels and profile facts may be sent to your backend and Groq. It does not send your browser cookies or passwords to the backend.
+
+## 3. Connect Google services (optional)
+
+Page reading, form filling, email drafting and calendar drafting work without Google OAuth. To actually send email or create calendar events:
+
+1. In Google Cloud, enable Gmail API and Google Calendar API and configure the OAuth consent screen. Add your account as a test user while the app is in testing.
+2. Create a **Web application** OAuth client, rather than a Desktop client.
+3. Register the exact redirect URI: `https://your-service.up.railway.app/auth/google/callback`.
+4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` privately on the backend and redeploy.
+5. In the extension's **Connection** tab, choose **Connect Gmail** and/or **Connect Google Calendar**. Complete consent in the new tab, then refresh connection status.
+
+OAuth uses state validation and PKCE. Gmail and Calendar store separate token files on the volume. No browser is launched on the server. Sending uses `gmail.send`; calendar creation uses `calendar.events`. An approved event with attendees may send invitations.
+
+## Usage and boundaries
+
+Examples:
+
+- `Summarise this page.`
+- `Fill this form using my profile.`
+- `Draft an email to mentor@example.com asking for a meeting and prepare a calendar event for tomorrow at 3pm.`
+
+Keep the side panel open while a task runs. A task stays bound to the tab selected when it began. Click the toolbar icon on another page before starting a command there. Navigation tools stay on the selected page's origin; open other websites manually and select them with the toolbar icon.
+
+Text, textarea, select, radio and checkbox fields are supported. File uploads, passwords, payment/verification fields and agreement fields need manual input. Browser file uploads cannot use a server-side resume path. Cross-origin frames and restricted browser pages are not supported. Some sites' custom controls may require manual edits. Review generated text before submitting.
+
+The backend persists browser requests and reserves each action before execution. Reconnecting panels do not automatically repeat an already claimed write. Requests time out clearly if the panel disconnects. Unknown external write outcomes are never automatically retried.
+
+## Structure
+
+```text
+backend/app/
+  main.py, config.py, auth.py  Startup, settings and owner authentication
+  agent/                      LangGraph loop, tools and workflow lifecycle
+  api/                        Tasks, profiles, drafts, browser bridge, hosted OAuth
+  services/                   Browser bridge, forms, email, calendar, model clients
+  storage/                    Async SQLite tables and queries
+frontend/
+  public/manifest.json        Manifest V3 configuration
+  public/background.js        Toolbar behavior and selected-tab action dispatcher
+  public/page-tools.js        Fixed page-reading and form-filling operations
+  src/                        Shared React dashboard and connection UI
+  tests/                      DOM and extension-worker regression tests
+scripts/package_extension.py  Creates a ZIP from the extension build
+Dockerfile                   Hosted backend image
+ARCHITECTURE.md               Application design
+```
+
+## Checks and packaging
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+pytest -q
+cd frontend
+npm ci
+npm run test:extension
+npm run build:extension
+npm run lint
+cd ..
+python scripts/package_extension.py extension.zip
+```
+
+Backend tests exercise the real LangGraph/API/SQLite flow with scripted model responses and mocked external services. Extension tests execute the packaged page script in a test DOM and verify the worker's tab/message boundaries. They do not replace a live test in Chrome with your hosted URL and real credentials. Docker build/deployment, real Google consent and real model quality need their own live verification.
+
+For local development of the extension backend, set the same environment variables but use paths in your checkout and start `uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log`. The extension also accepts a loopback backend URL for testing. Google OAuth requires the configured HTTPS callback.
+
+The earlier standalone local dashboard remains available with `AGENT_MODE=local`, no access key, and `npm run dev` in frontend/. Only that legacy mode uses Playwright; install Chromium with `playwright install chromium` if using it. The hosted extension path uses the user's existing tab.
