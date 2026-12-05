@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ai-browser-assistant"
-version = "0.3.0"
+version = "0.3.1"
 description = "A LangGraph personal assistant with durable tasks and human approvals"
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.115,<0.140", "uvicorn[standard]>=0.30,<0.35",
   "sqlmodel>=0.0.21,<0.1", "aiosqlite>=0.20,<0.22",
-  "langchain-core>=1,<2", "langchain-groq>=1,<2", "langgraph>=1,<2",
-  "groq>=0.37,<0.40", "playwright>=1.49,<2", "python-dotenv>=1,<2",
+  "langchain-core>=1,<2", "langchain-google-genai>=4,<5", "langgraph>=1,<2",
+  "google-genai>=1,<2", "playwright>=1.49,<2", "python-dotenv>=1,<2",
   "google-api-python-client>=2.130,<3", "google-auth-httplib2>=0.2,<0.3",
   "google-auth-oauthlib>=1.2,<2",
 ]

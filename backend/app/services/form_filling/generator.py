@@ -1,9 +1,7 @@
 import json
 
-from groq import APIError
 
-from app.services.llm import get_sync_client as _client_instance
-from app.services.llm import get_text_model, parse_json_response
+from app.services.llm import generate_json, LLMRequestError
 from .models import FieldSpec
 
 _GENERATION_SYSTEM_PROMPT = """You are writing free-text answers for fields on a web form,
@@ -40,16 +38,10 @@ def generate_long_text_batch(
     user_prompt = json.dumps({"profile": profile_flat, "fields": field_descriptions})
 
     try:
-        response = _client_instance().chat.completions.create(
-            model=get_text_model(),
-            messages=[
-                {"role": "system", "content": _GENERATION_SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt},
-            ],
-            temperature=0.4,
-        )
-        answers = parse_json_response(response.choices[0].message.content)
-    except (APIError, json.JSONDecodeError) as e:
+        answers = generate_json(_GENERATION_SYSTEM_PROMPT, user_prompt)
+    except LLMRequestError:
+        raise
+    except ValueError as e:
         warnings.append(f"LLM long-text generation failed ({e}) — those fields marked missing")
         return {}, warnings
 

@@ -14,7 +14,7 @@ class Settings:
     database_path: Path = Path(os.getenv("AGENT_DB_PATH", ROOT / "data/agent.db")).resolve()
     credentials_dir: Path = Path(os.getenv("GOOGLE_CREDENTIALS_DIR", ROOT / "data/credentials")).resolve()
     screenshots_dir: Path = ROOT / "data/screenshots"
-    model: str = os.getenv("GROQ_MODEL", "qwen/qwen3-32b")
+    model: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     timezone: str = os.getenv("AGENT_TIMEZONE", "Asia/Kolkata")
     headless: bool = os.getenv("PLAYWRIGHT_HEADLESS", "false").lower() == "true"
     max_graph_steps: int = 40

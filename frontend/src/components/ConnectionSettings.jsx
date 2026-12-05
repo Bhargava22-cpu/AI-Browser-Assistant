@@ -81,10 +81,10 @@ export default function ConnectionSettings({ onConnected = () => {} }) {
       <label className="font-medium" htmlFor="access-key">Backend access key</label>
       <input id="access-key" type="password" required autoComplete="off" className="border border-slate-300 rounded-xl p-3"
         value={accessKey} onChange={event => setAccessKey(event.target.value)} />
-      <p className="text-xs text-slate-500">Your access key stays in this browser session. Your Groq key belongs on the backend.</p>
+      <p className="text-xs text-slate-500">Your access key stays in this browser session. Your Gemini key belongs on the backend.</p>
       <button disabled={busy} className="bg-slate-900 text-white rounded-xl p-3 disabled:opacity-50">{busy ? 'Connecting…' : 'Connect backend'}</button>
     </form>
-    <p>When you run a command, relevant page content and form labels are sent to your backend and Groq to complete it. Filled forms are submitted manually.</p>
+    <p>When you run a command, relevant page content and form labels are sent to your backend and Gemini to complete it. Filled forms are submitted manually.</p>
     {current.baseUrl && current.accessKey && <section className="border-t border-slate-200 pt-4 flex flex-col gap-3">
       <h2 className="font-semibold">Google connections</h2>
       {['email', 'calendar'].map(service => <button key={service} disabled={busy} className="border border-slate-300 rounded-xl p-3 text-left disabled:opacity-50" onClick={() => connectGoogle(service)}>

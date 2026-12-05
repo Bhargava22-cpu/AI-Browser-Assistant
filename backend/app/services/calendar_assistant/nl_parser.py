@@ -4,10 +4,8 @@ from datetime import datetime
 from typing import Optional
 from zoneinfo import ZoneInfo
 
-from groq import APIError
 
-from app.services.llm import get_async_client as _client_instance
-from app.services.llm import get_text_model, parse_json_response
+from app.services.llm import generate_json_async
 from .models import EventPlan
 
 # No timezone field exists on the user profile yet — a single configurable default
@@ -63,16 +61,8 @@ async def parse_schedule_intent(
     )
 
     try:
-        response = await _client_instance().chat.completions.create(
-            model=get_text_model(),
-            messages=[
-                {"role": "system", "content": _SCHEDULE_SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt},
-            ],
-            temperature=0.1,
-        )
-        parsed = parse_json_response(response.choices[0].message.content)
-    except (APIError, json.JSONDecodeError) as e:
+        parsed = await generate_json_async(_SCHEDULE_SYSTEM_PROMPT, user_prompt)
+    except ValueError as e:
         raise ValueError(f"Failed to parse scheduling request: {e}") from e
 
     title = parsed.get("title")

@@ -1,10 +1,8 @@
 import json
 import re
 
-from groq import APIError
 
-from app.services.llm import get_async_client as _client_instance
-from app.services.llm import get_text_model, parse_json_response
+from app.services.llm import generate_json_async
 from .models import EmailDraftPlan
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -69,16 +67,8 @@ async def compose_email(
     user_prompt = json.dumps(user_payload)
 
     try:
-        response = await _client_instance().chat.completions.create(
-            model=get_text_model(),
-            messages=[
-                {"role": "system", "content": _COMPOSE_SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt},
-            ],
-            temperature=0.4,
-        )
-        drafted = parse_json_response(response.choices[0].message.content)
-    except (APIError, json.JSONDecodeError) as e:
+        drafted = await generate_json_async(_COMPOSE_SYSTEM_PROMPT, user_prompt)
+    except ValueError as e:
         raise ValueError(f"Failed to compose email: {e}") from e
 
     subject = subject_hint or drafted.get("subject") or "(no subject)"

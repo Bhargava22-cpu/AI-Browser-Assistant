@@ -1,11 +1,8 @@
 """A single model -> tools -> model LangGraph loop for every command."""
-from langchain_core.messages import SystemMessage
-from langchain_groq import ChatGroq
+from langchain_core.messages import SystemMessage, ToolMessage
 from langgraph.graph import END, START, MessagesState, StateGraph
-from langgraph.prebuilt import ToolNode
 
-from app.config import settings
-from app.services.llm import api_key
+from app.services.llm import chat_model
 
 SYSTEM_PROMPT = """You are a personal browser assistant. Complete every part of the user's request.
 Use tools to read real page content, fill forms, prepare email drafts and prepare
@@ -28,16 +25,31 @@ user; a server-side resume path cannot access files on their computer.
 
 
 def build_graph(runtime, tools, model=None):
-    model = model or ChatGroq(api_key=api_key(), model=settings.model, temperature=0, timeout=60)
-    bound = model.bind_tools(tools, parallel_tool_calls=False)
+    model = model or chat_model()
+    bound = model.bind_tools(tools)
+    tool_map = {tool.name: tool for tool in tools}
 
     async def respond(state):
         response = await bound.ainvoke([SystemMessage(content=SYSTEM_PROMPT), *state["messages"]])
-        if len(response.tool_calls) > 1:
-            raise ValueError("The model requested parallel actions; retry the command")
-        if response.content:
-            await runtime.emit("step", str(response.content), source="assistant")
+        content = response.content
+        if isinstance(content, list):
+            content = "\n".join(block.get("text", "") for block in content if isinstance(block, dict) and block.get("type") == "text")
+        if content:
+            await runtime.emit("step", content, source="assistant")
         return {"messages": [response]}
+
+    async def execute_tools(state):
+        # Gemini can return multiple calls. Execute in order; never fill/send in parallel.
+        messages = []
+        for call in state["messages"][-1].tool_calls:
+            if runtime.question:
+                messages.append(ToolMessage(content="Deferred until the user answers. Request this tool again after their reply.",
+                                            tool_call_id=call["id"], name=call["name"]))
+                continue
+            if call["name"] not in tool_map:
+                raise ValueError("The model requested an unavailable tool")
+            messages.append(await tool_map[call["name"]].ainvoke({**call, "type": "tool_call"}))
+        return {"messages": messages}
 
     def after_model(state):
         return "tools" if state["messages"][-1].tool_calls else END
@@ -47,7 +59,7 @@ def build_graph(runtime, tools, model=None):
 
     graph = StateGraph(MessagesState)
     graph.add_node("model", respond)
-    graph.add_node("tools", ToolNode(tools, handle_tool_errors=False))
+    graph.add_node("tools", execute_tools)
     graph.add_edge(START, "model")
     graph.add_conditional_edges("model", after_model)
     graph.add_conditional_edges("tools", after_tools)

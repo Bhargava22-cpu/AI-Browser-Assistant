@@ -1,8 +1,16 @@
 # AI Browser Assistant
 
-A **personal Chrome side-panel extension** connected to your hosted **FastAPI + LangGraph** backend. Read your current webpage, fill profile-based forms, and prepare email/calendar drafts using Groq/Qwen-32B. The extension operates on the tab you select in your regular browser; the hosted server does not open a separate Chromium window.
+A **personal Chrome side-panel extension** connected to your hosted **FastAPI + LangGraph** backend. Read your current webpage, fill profile-based forms, and prepare email/calendar drafts using Gemini 3.5 Flash-Lite. The extension operates on the tab you select in your regular browser; the hosted server does not open a separate Chromium window.
 
 Email sends and calendar writes require explicit review. Forms are filled for manual review and submission. This version is for **one owner**, protected by a private backend access key; it is not a public multi-user service.
+
+## Free API setup
+
+Create an API key in [Google AI Studio](https://aistudio.google.com/api-keys) for a project that shows **Free tier**. Keep Cloud Billing unlinked if you want free-tier-only usage. A key from a paid project still uses that project's billing even if you create a new key. The application does not activate billing, redeem AI Pro credits, or switch to another provider when quota runs out.
+
+Set `GEMINI_API_KEY` privately on your backend. The default `GEMINI_MODEL` is `gemini-3.5-flash-lite`, which Google lists with free-tier access. Availability and quotas depend on your account and region; check AI Studio for your actual limits. [Model pricing](https://ai.google.dev/gemini-api/docs/pricing) and [rate limits](https://ai.google.dev/gemini-api/docs/rate-limits).
+
+Quota exhaustion fails the current request with a clear message; retry when quota is available again. The app does not automatically upgrade or change billing. Google's free-tier data terms apply to the page/profile content you send.
 
 ## 1. Deploy your backend
 
@@ -18,8 +26,8 @@ On Railway:
 |---|---|
 | `AGENT_MODE` | `extension` (also the Dockerfile default) |
 | `AGENT_ACCESS_KEY` | A random private string with at least 32 characters |
-| `GROQ_API_KEY` | Your Groq API key |
-| `GROQ_MODEL` | `qwen/qwen3-32b`, or a tool-capable model available to your account |
+| `GEMINI_API_KEY` | Your key from an AI Studio Free-tier project |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite`, or a tool-capable model available to your account |
 | `AGENT_TIMEZONE` | Your timezone, e.g. `Asia/Kolkata` |
 | `AGENT_DB_PATH` | `/app/data/agent.db` (Dockerfile default) |
 | `GOOGLE_CREDENTIALS_DIR` | `/app/data/credentials` (Dockerfile default) |
@@ -27,9 +35,9 @@ On Railway:
 You can generate an access key locally with `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`. Keep it private. Do not put secrets in Git, the extension source, or the extension ZIP.
 
 4. Generate an HTTPS public domain for the service. Set **`PUBLIC_BASE_URL`** to that origin, such as `https://your-service.up.railway.app`, and redeploy. Set the service healthcheck to `/health`.
-5. Open `https://your-service.up.railway.app/health`; it should return status `ok` and version `0.3.0`. All application endpoints require your access key. WebSocket streams use short-lived, one-use tickets rather than the key in a URL.
+5. Open `https://your-service.up.railway.app/health`; it should return status `ok` and version `0.3.1`. All application endpoints require your access key. WebSocket streams use short-lived, one-use tickets rather than the key in a URL.
 
-Hosting allowances and Groq limits are separate. Free services can sleep or restart; interrupted execution needs a new command. A persistent volume keeps the saved data. Leaving an idle side panel open does not maintain a browser polling loop; it polls only while one of this session's tasks is active.
+Hosting allowances and Gemini limits are separate. Free services can sleep or restart; interrupted execution needs a new command. A persistent volume keeps the saved data. Leaving an idle side panel open does not maintain a browser polling loop; it polls only while one of this session's tasks is active.
 
 ## 2. Build and load the extension
 
@@ -46,11 +54,11 @@ In Chrome, open `chrome://extensions`, enable **Developer mode**, choose **Load 
 Open a normal HTTP(S) webpage and click the extension toolbar icon. The side panel will ask for:
 
 - Your hosted backend URL.
-- Your backend access key, not your Groq key.
+- Your backend access key, not your Gemini key.
 
 Approve access to your backend when Chrome asks. The URL is remembered locally; the access key is kept in browser-session storage, so enter it again after restarting Chrome. Save your actual details in the **Profile** tab. No sample identity is loaded automatically.
 
-The extension uses `activeTab` access to the page selected with its toolbar icon. It requests optional network access only for the backend URL you configure. When you run a command, relevant page text, form labels and profile facts may be sent to your backend and Groq. It does not send your browser cookies or passwords to the backend.
+The extension uses `activeTab` access to the page selected with its toolbar icon. It requests optional network access only for the backend URL you configure. When you run a command, relevant page text, form labels and profile facts may be sent to your backend and Gemini. It does not send your browser cookies or passwords to the backend.
 
 ## 3. Connect Google services (optional)
 

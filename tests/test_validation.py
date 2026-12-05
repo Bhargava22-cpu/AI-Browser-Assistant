@@ -1,5 +1,3 @@
-import json
-from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -19,10 +17,8 @@ async def test_email_requires_full_address_before_any_model_call():
     ('2026-12-07T16:00:00+05:30', '2026-12-07T15:00:00+05:30'),
 ])
 async def test_invalid_event_times_are_not_drafted(monkeypatch, start, end):
-    response = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(
-        {'title': 'Meeting', 'start': start, 'end': end, 'attendees': []})))])
-    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=AsyncMock(return_value=response))))
-    monkeypatch.setattr(nl_parser, '_client_instance', lambda: client)
+    monkeypatch.setattr(nl_parser, 'generate_json_async', AsyncMock(return_value={
+        'title': 'Meeting', 'start': start, 'end': end, 'attendees': []}))
     with pytest.raises(ValueError):
         await nl_parser.parse_schedule_intent('Meet Monday')
 

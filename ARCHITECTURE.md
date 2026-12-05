@@ -5,7 +5,7 @@
 The React dashboard is built as a Chrome Manifest V3 side panel. The Python FastAPI backend hosts a single LangGraph model/tool loop, profile/task/draft storage and Google API integrations. It runs as one process/replica with a persistent SQLite volume. AGENT_MODE=extension requires an owner access key of at least 32 characters; the public service does not permit unauthenticated commands or profile access.
 
 ```text
-Side panel → authenticated FastAPI → LangGraph → Groq
+Side panel → authenticated FastAPI → LangGraph → Gemini
      ↕                   ↕
 Browser worker       async SQLite
      ↕                   ↕
@@ -37,7 +37,7 @@ Profiles, tasks, events, drafts and browser requests persist in SQLite. Graph me
 
 Only explicit approval endpoints can send an email or create an event. The agent has draft tools only. Atomic draft claims prevent duplicate concurrent execution. A task stays awaiting_confirmation until all its drafts are resolved; failures are recorded without automatically repeating uncertain external writes.
 
-Hosted Google authorization uses a Web OAuth client, an HTTPS callback, expiring one-use state and PKCE. The owner starts consent from an authenticated endpoint. Token exchange and storage happen on the backend; separate Gmail and Calendar tokens are saved on the private volume. The extension does not receive Google refresh tokens or the Groq key.
+Hosted Google authorization uses a Web OAuth client, an HTTPS callback, expiring one-use state and PKCE. The owner starts consent from an authenticated endpoint. Token exchange and storage happen on the backend; separate Gmail and Calendar tokens are saved on the private volume. The extension does not receive Google refresh tokens or the Gemini key.
 
 ## Scope
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AI Browser Assistant",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Read pages, fill profile forms, and review email/calendar drafts with your private hosted assistant.",
   "minimum_chrome_version": "116",
   "permissions": ["activeTab", "scripting", "storage", "sidePanel"],

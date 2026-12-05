@@ -1,10 +1,8 @@
 import json
 import re
 
-from groq import APIError
 
-from app.services.llm import get_sync_client as _client_instance
-from app.services.llm import get_text_model, parse_json_response
+from app.services.llm import generate_json, LLMRequestError
 from .models import FieldPlan, FieldSource, FieldSpec, FieldType, describe_fields_for_llm
 
 # Ordered (keyword, profile_key) rules — first match wins. Checked before falling
@@ -119,16 +117,10 @@ def _map_via_llm(
     )
 
     try:
-        response = _client_instance().chat.completions.create(
-            model=get_text_model(),
-            messages=[
-                {"role": "system", "content": _MAPPING_SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt},
-            ],
-            temperature=0.1,
-        )
-        decisions = parse_json_response(response.choices[0].message.content)
-    except (APIError, json.JSONDecodeError) as e:
+        decisions = generate_json(_MAPPING_SYSTEM_PROMPT, user_prompt)
+    except LLMRequestError:
+        raise
+    except ValueError as e:
         warnings.append(f"LLM field mapping failed ({e}) — remaining fields marked missing")
         return (
             {f.marker_id: FieldPlan(field=f, value=None, source=FieldSource.MISSING) for f in fields},

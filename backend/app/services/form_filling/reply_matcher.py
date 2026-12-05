@@ -1,9 +1,7 @@
 import json
 
-from groq import APIError
 
-from app.services.llm import get_sync_client as _client_instance
-from app.services.llm import get_text_model, parse_json_response
+from app.services.llm import generate_json, LLMRequestError
 from .models import FieldSpec, describe_fields_for_llm
 
 _REPLY_MATCH_SYSTEM_PROMPT = """You are matching a user's freeform natural-language
@@ -36,16 +34,10 @@ def match_reply_to_fields(reply: str, fields: list[FieldSpec]) -> dict[str, str]
     user_prompt = json.dumps({"reply": reply, "fields": field_descriptions})
 
     try:
-        response = _client_instance().chat.completions.create(
-            model=get_text_model(),
-            messages=[
-                {"role": "system", "content": _REPLY_MATCH_SYSTEM_PROMPT},
-                {"role": "user", "content": user_prompt},
-            ],
-            temperature=0.1,
-        )
-        decisions = parse_json_response(response.choices[0].message.content)
-    except (APIError, json.JSONDecodeError):
+        decisions = generate_json(_REPLY_MATCH_SYSTEM_PROMPT, user_prompt)
+    except LLMRequestError:
+        raise
+    except ValueError:
         return {}
 
     valid_marker_ids = {f.marker_id for f in fields}
